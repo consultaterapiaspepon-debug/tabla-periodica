@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- iOS Web App (A2HS) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Tabla Neón" />
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <title>Juego Tabla Periódica · Neón · Grupos 1, 2, 13, 14</title>
+  <style>
+    :root{
+      --bg:#080811;
+      --panel:#0f0f1b;
+      --text:#e8f6ff;
+      --neon-pink:#ff00ff;
+      --neon-green:#39ff14;
+      --neon-blue:#00ccff;
+      --neon-yellow:#ffff33;
+      --neon-red:#ff4b4b;
+      --muted:#8aa0b3;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,"Noto Sans","Apple Color Emoji","Segoe UI Emoji";
+      background:radial-gradient(1200px 800px at 20% 10%, #101024 0%, var(--bg) 55%),
+                 radial-gradient(900px 600px at 80% 30%, #0f1028 0%, transparent 60%),
+                 radial-gradient(700px 700px at 30% 80%, #0d1020 0%, transparent 60%), var(--bg);
+      color:var(--text);
+    }
+    .container{max-width:1200px; margin:0 auto; padding:24px}
+    h1{
+      font-size: clamp(24px, 3vw, 40px); text-align:center; margin:0 0 10px;
+      text-shadow:0 0 12px var(--neon-blue), 0 0 24px var(--neon-blue);
+    }
+    .subtitle{ text-align:center; color:var(--muted); margin-bottom:18px }
+    .panel{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0)), var(--panel);
+      border:1px solid rgba(0,204,255,0.25);
+      border-radius:16px; padding:14px 16px; box-shadow:0 0 18px rgba(0,204,255,.15);
+      backdrop-filter: blur(4px);
+    }
+    .controls{ display:grid; grid-template-columns:1fr auto auto auto; gap:12px; align-items:center }
+    @media (max-width:840px){ .controls{ grid-template-columns:1fr 1fr; } }
+
+    .btn{ cursor:pointer; border:1px solid rgba(255,255,255,0.15); color:#0b0b0b; font-weight:800; letter-spacing:.3px;
+      background:var(--neon-pink); padding:10px 14px; border-radius:12px; box-shadow:0 0 12px var(--neon-pink);
+      transition:transform .12s ease, filter .12s ease, box-shadow .12s ease; user-select:none }
+    .btn:hover{ transform:translateY(-1px); filter:brightness(1.05) }
+    .btn.alt{ background:var(--neon-green); box-shadow:0 0 12px var(--neon-green) }
+    .btn.blue{ background:var(--neon-blue); box-shadow:0 0 12px var(--neon-blue) }
+    .btn.yellow{ background:var(--neon-yellow); box-shadow:0 0 12px var(--neon-yellow) }
+    .btn.ghost{ background:transparent; color:var(--text); border-color:rgba(0,204,255,.35) }
+
+    .tabs{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center }
+    .tab{ padding:8px 12px; border-radius:999px; border:1px solid rgba(0,204,255,.4); color:var(--text); cursor:pointer; font-weight:700 }
+    .tab.active{ background:rgba(0,204,255,.15); box-shadow:0 0 12px rgba(0,204,255,.35) }
+
+    .stats{ display:grid; grid-template-columns:repeat(4, 1fr); gap:10px }
+    .stat{ text-align:center; padding:10px; border-radius:12px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.08) }
+    .stat .val{ font-size:22px; font-weight:900 }
+    .stat small{ color:var(--muted) }
+
+    .game{ display:grid; grid-template-columns: 1.1fr .9fr; gap:16px; margin-top:16px }
+    @media (max-width:980px){ .game{ grid-template-columns:1fr; } }
+
+    .card{ display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:220px; border-radius:24px; padding:24px; text-align:center;
+      border:2px solid var(--neon-green); box-shadow:inset 0 0 30px rgba(57,255,20,.12), 0 0 24px rgba(57,255,20,.25); background:rgba(0,0,0,.35) }
+    .symbol{ font-size: clamp(64px, 8vw, 110px); font-weight:1000; letter-spacing:-1px; color:var(--neon-yellow);
+      text-shadow:0 0 8px var(--neon-yellow), 0 0 26px var(--neon-yellow) }
+    .name{ margin-top:6px; font-size:18px; color:var(--neon-blue) }
+
+    .choices{ display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-top:14px }
+    .feedback{ min-height:28px; text-align:center; font-weight:800; margin-top:8px }
+    .ok{ color:var(--neon-green); text-shadow:0 0 10px var(--neon-green) }
+    .bad{ color:var(--neon-red); text-shadow:0 0 10px var(--neon-red) }
+
+    .grid{ display:grid; grid-template-columns:repeat(5, 1fr); gap:10px }
+    @media (max-width:720px){ .grid{ grid-template-columns:repeat(3, 1fr) } }
+
+    .cell{ position:relative; aspect-ratio:1/1; background:rgba(255,255,255,.02); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:10px; cursor:pointer;
+      transition:transform .1s ease, box-shadow .1s ease, border-color .1s ease }
+    .cell:hover{ transform:translateY(-2px); box-shadow:0 10px 20px rgba(0,0,0,.35), 0 0 12px rgba(0,204,255,.25); border-color:rgba(0,204,255,.35) }
+    .cell .sym{ font-size:32px; font-weight:900; color:var(--text) }
+    .cell .label{ position:absolute; bottom:8px; left:8px; right:8px; font-size:12px; color:var(--muted) }
+    .cell[data-correct="true"]{ box-shadow:0 0 20px rgba(57,255,20,.45); border-color:var(--neon-green) }
+    .cell[data-wrong="true"]{ box-shadow:0 0 20px rgba(255,75,75,.5); border-color:var(--neon-red) }
+
+    .legend{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; margin-top:8px }
+    .pill{ display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:6px 10px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.03) }
+    .dot{ width:12px; height:12px; border-radius:999px; box-shadow:0 0 10px currentColor }
+
+    .progress{ height:10px; border-radius:999px; background:rgba(255,255,255,.06); overflow:hidden; border:1px solid rgba(255,255,255,.12) }
+    .bar{ height:100%; width:0%; background:linear-gradient(90deg, var(--neon-blue), var(--neon-green)); box-shadow:0 0 16px var(--neon-blue) inset }
+
+    /* Drag & drop */
+    .drag-area{ display:grid; grid-template-columns:1fr; gap:12px }
+    .dropzone{ display:flex; align-items:center; justify-content:center; text-align:center; min-height:140px; border-radius:18px; padding:16px;
+      border:2px dashed rgba(0,204,255,.45); background:rgba(0,0,0,.35); box-shadow:inset 0 0 24px rgba(0,204,255,.12) }
+    .dropzone.highlight{ border-color:var(--neon-yellow); box-shadow:0 0 24px var(--neon-yellow) inset }
+    .dropzone.correct{ border-color:var(--neon-green); box-shadow:0 0 32px var(--neon-green) inset }
+    .dropzone.wrong{ border-color:var(--neon-red); box-shadow:0 0 32px var(--neon-red) inset }
+
+    .bank{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center }
+    .chip{ display:inline-flex; align-items:center; justify-content:center; padding:10px 14px; border-radius:999px; font-weight:900; letter-spacing:.2px;
+      background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); color:var(--text);
+      border:1px solid rgba(255,255,255,.12); cursor:grab; user-select:none;
+      box-shadow:0 0 14px rgba(255,0,255,.25), 0 0 24px rgba(0,204,255,.2);
+      transition:transform .1s ease, box-shadow .1s ease }
+    .chip:active{ cursor:grabbing; transform:scale(0.98) }
+    .chip.symbol{ color:var(--neon-yellow); text-shadow:0 0 12px var(--neon-yellow) }
+    .chip.name{ color:var(--neon-pink); text-shadow:0 0 12px var(--neon-pink) }
+
+    .target{ font-size: clamp(46px, 7vw, 90px); font-weight:1000; color:var(--neon-yellow); text-shadow:0 0 10px var(--neon-yellow), 0 0 24px var(--neon-yellow) }
+    .target-name{ font-size: clamp(22px, 2.6vw, 32px); color:var(--neon-blue); text-shadow:0 0 10px var(--neon-blue) }
+
+    .footer{ color:var(--muted); text-align:center; margin-top:18px; font-size:12px }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Tabla Periódica · Neon Quiz (Grupos 1, 2, 13 y 14)</h1>
+    <p class="subtitle">Modos: <b>Quiz</b>, <b>Tablero</b>, <b>Arrastrar Nombre→Símbolo</b>, <b>Arrastrar Símbolo→Nombre</b>.</p>
+
+    <div class="panel controls" role="group" aria-label="Controles del juego">
+      <div class="tabs" id="modeTabs">
+        <button class="tab active" data-mode="quiz" aria-pressed="true">Quiz</button>
+        <button class="tab" data-mode="board" aria-pressed="false">Tablero</button>
+        <button class="tab" data-mode="dragN2S" aria-pressed="false">Arrastrar Nombre→Símbolo</button>
+        <button class="tab" data-mode="dragS2N" aria-pressed="false">Arrastrar Símbolo→Nombre</button>
+      </div>
+      <button id="btnStart" class="btn blue">Iniciar / Reiniciar</button>
+      <button id="btnHint" class="btn ghost" title="Pista">💡 Pista</button>
+      <button id="btnResetStats" class="btn ghost" title="Reiniciar estadísticas">↺ Stats</button>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <div class="stats" id="stats">
+        <div class="stat"><div class="val" id="stScore">0</div><small>Puntuación</small></div>
+        <div class="stat"><div class="val" id="stStreak">0</div><small>Racha</small></div>
+        <div class="stat"><div class="val" id="stAcc">0%</div><small>Precisión</small></div>
+        <div class="stat"><div class="val" id="stTime">00:00</div><small>Tiempo</small></div>
+      </div>
+      <div class="progress" style="margin-top:10px"><div class="bar" id="progressBar"></div></div>
+    </div>
+
+    <div class="game">
+      <!-- Left: Panes dinámicos -->
+      <div class="panel" id="leftPane">
+        <!-- Quiz -->
+        <div id="quizPane">
+          <div class="card" aria-live="polite">
+            <div class="symbol" id="qSymbol">—</div>
+            <div class="name" id="qName">Pulsa Iniciar</div>
+          </div>
+          <div class="choices" style="margin-top:14px">
+            <button class="btn alt" data-guess="1">Grupo 1</button>
+            <button class="btn" data-guess="2">Grupo 2</button>
+            <button class="btn blue" data-guess="13">Grupo 13</button>
+            <button class="btn yellow" data-guess="14">Grupo 14</button>
+          </div>
+          <div class="feedback" id="feedback"></div>
+        </div>
+
+        <!-- Tablero -->
+        <div id="boardPane" style="display:none">
+          <div class="legend">
+            <span class="pill"><span class="dot" style="color:var(--neon-yellow)"></span> Grupo 1</span>
+            <span class="pill"><span class="dot" style="color:var(--neon-green)"></span> Grupo 2</span>
+            <span class="pill"><span class="dot" style="color:var(--neon-blue)"></span> Grupo 13</span>
+            <span class="pill"><span class="dot" style="color:var(--neon-pink)"></span> Grupo 14</span>
+          </div>
+          <div class="grid" id="board" style="margin-top:12px"></div>
+          <div class="choices" style="margin-top:12px">
+            <button class="btn alt" data-choose="1">Grupo 1</button>
+            <button class="btn" data-choose="2">Grupo 2</button>
+            <button class="btn blue" data-choose="13">Grupo 13</button>
+            <button class="btn yellow" data-choose="14">Grupo 14</button>
+          </div>
+          <div class="feedback" id="boardFeedback"></div>
+        </div>
+
+        <!-- Drag Nombre -> Símbolo -->
+        <div id="dragN2S" style="display:none">
+          <div class="drag-area">
+            <div class="dropzone" id="dropSym"><span class="target" id="targetSymbol">??</span></div>
+            <div class="bank" id="bankNames"></div>
+          </div>
+          <div class="feedback" id="n2sFeedback"></div>
+        </div>
+
+        <!-- Drag Símbolo -> Nombre -->
+        <div id="dragS2N" style="display:none">
+          <div class="drag-area">
+            <div class="dropzone" id="dropName"><span class="target-name" id="targetName">—</span></div>
+            <div class="bank" id="bankSymbols"></div>
+          </div>
+          <div class="feedback" id="s2nFeedback"></div>
+        </div>
+      </div>
+
+      <!-- Right: Ayuda -->
+      <aside class="panel">
+        <h3 style="margin:0 0 10px">Cómo jugar</h3>
+        <ol style="margin:0 0 12px 18px; line-height:1.45">
+          <li><b>Quiz:</b> pulsa <i>Iniciar</i>, mira el símbolo y marca su <u>grupo</u>.</li>
+          <li><b>Tablero:</b> toca un elemento, luego elige su grupo.</li>
+          <li><b>Arrastrar Nombre→Símbolo:</b> se muestra un <u>símbolo objetivo</u>; arrastra el <u>nombre correcto</u> al recuadro.</li>
+          <li><b>Arrastrar Símbolo→Nombre:</b> se muestra un <u>nombre objetivo</u>; arrastra el <u>símbolo correcto</u>.</li>
+        </ol>
+        <div class="panel" style="padding:10px; border-color:rgba(255,255,255,.08)">
+          <div style="font-size:13px; color:var(--muted); line-height:1.5">
+            <b>Tip:</b> Los <u>grupos</u> son columnas: 1 (alcalinos), 2 (alcalinotérreos), 13 (boroideos), 14 (carbonoides).
+          </div>
+        </div>
+        <div style="margin-top:12px; font-size:13px; color:var(--muted)">
+          Diseño neón con alto contraste, accesible con teclado y lectores.
+        </div>
+      </aside>
+    </div>
+
+    <div class="footer">© 2025 — 25 elementos de los grupos 1, 2, 13 y 14. Modos ampliados con arrastre.</div>
+  </div>
+
+<script>
+// --- Datos: 25 elementos ---
+const ELEMENTS = [
+  { symbol: "H",  name: "Hidrógeno", group: 1 },
+  { symbol: "Li", name: "Litio", group: 1 },
+  { symbol: "Na", name: "Sodio", group: 1 },
+  { symbol: "K",  name: "Potasio", group: 1 },
+  { symbol: "Rb", name: "Rubidio", group: 1 },
+  { symbol: "Cs", name: "Cesio", group: 1 },
+  { symbol: "Fr", name: "Francio", group: 1 },
+  { symbol: "Be", name: "Berilio", group: 2 },
+  { symbol: "Mg", name: "Magnesio", group: 2 },
+  { symbol: "Ca", name: "Calcio", group: 2 },
+  { symbol: "Sr", name: "Estroncio", group: 2 },
+  { symbol: "Ba", name: "Bario", group: 2 },
+  { symbol: "Ra", name: "Radio", group: 2 },
+  { symbol: "B",  name: "Boro", group: 13 },
+  { symbol: "Al", name: "Aluminio", group: 13 },
+  { symbol: "Ga", name: "Galio", group: 13 },
+  { symbol: "In", name: "Indio", group: 13 },
+  { symbol: "Tl", name: "Talio", group: 13 },
+  { symbol: "C",  name: "Carbono", group: 14 },
+  { symbol: "Si", name: "Silicio", group: 14 },
+  { symbol: "Ge", name: "Germanio", group: 14 },
+  { symbol: "Sn", name: "Estaño", group: 14 },
+  { symbol: "Pb", name: "Plomo", group: 14 },
+  { symbol: "Fl", name: "Flerovio", group: 14 }
+].filter(e => [1,2,13,14].includes(e.group));
+
+// --- Utilidades ---
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a }
+function pad(n){ return String(n).padStart(2,'0') }
+function pick(n, arr){ return shuffle(arr.slice()).slice(0, n) }
+
+// --- Audio (sin red): WebAudio ---
+let audioCtx;
+function ensureAudio(){
+  if(!audioCtx){ const AC = window.AudioContext || window.webkitAudioContext; audioCtx = new AC(); }
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone({freq=880, duration=0.15, type='triangle', vol=0.2, sweepTo=null}){
+  ensureAudio();
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if(sweepTo){ osc.frequency.linearRampToValueAtTime(sweepTo, t0 + duration); }
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + duration + 0.02);
+}
+function sfxCorrect(){
+  tone({freq: 880, duration: 0.12, type:'triangle', vol:0.22});
+  setTimeout(()=> tone({freq: 1320, duration: 0.12, type:'triangle', vol:0.2}), 120);
+}
+function sfxWrong(){
+  tone({freq: 280, duration: 0.28, type:'sawtooth', vol:0.18, sweepTo:160});
+  setTimeout(()=> tone({freq: 160, duration: 0.18, type:'square', vol:0.12}), 60);
+}
+
+// --- Estado ---
+const state = {
+  mode: 'quiz',
+  started: false,
+  current: null,
+  pool: [],
+  score: 0,
+  right: 0,
+  wrong: 0,
+  streak: 0,
+  elapsed: 0,
+  timerId: null,
+  selectedCell: null,
+  drag: { target: null, options: [] }
+};
+
+// --- Refs ---
+const qSymbol = $('#qSymbol');
+const qName = $('#qName');
+const feedback = $('#feedback');
+const boardFeedback = $('#boardFeedback');
+const stScore = $('#stScore');
+const stStreak = $('#stStreak');
+const stAcc = $('#stAcc');
+const stTime = $('#stTime');
+const progressBar = $('#progressBar');
+const dropSym = $('#dropSym');
+const bankNames = $('#bankNames');
+const targetSymbol = $('#targetSymbol');
+const n2sFeedback = $('#n2sFeedback');
+const dropName = $('#dropName');
+const bankSymbols = $('#bankSymbols');
+const targetName = $('#targetName');
+const s2nFeedback = $('#s2nFeedback');
+
+// --- Inicio ---
+renderBoard();
+updateStats();
+setupTabs();
+
+$('#btnStart').addEventListener('click', ()=>{ ensureAudio(); startGame(); });
+$('#btnHint').addEventListener('click', ensureAudio);
+$('#btnResetStats').addEventListener('click', ()=>{ ensureAudio(); resetStats(); });
+
+// Quiz
+$$('#quizPane .choices .btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    ensureAudio();
+    if(!state.started || !state.current) return;
+    const guess = Number(btn.dataset.guess);
+    evaluate(guess);
+  })
+});
+
+// Tablero choose group
+$$('#boardPane .choices .btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    ensureAudio();
+    if(!state.selectedCell) return;
+    const choose = Number(btn.dataset.choose);
+    const el = state.selectedCell._data;
+    const ok = el.group === choose;
+    state.score += ok ? 1 : 0;
+    state.streak = ok ? state.streak + 1 : 0;
+    if(ok) state.right++; else state.wrong++;
+    state.selectedCell.dataset.correct = ok;
+    state.selectedCell.dataset.wrong = !ok;
+    boardFeedback.textContent = ok ? '✅ Correcto' : `❌ Era grupo ${el.group}`;
+    (ok? sfxCorrect : sfxWrong)();
+    setTimeout(()=>{ state.selectedCell.removeAttribute('data-correct'); state.selectedCell.removeAttribute('data-wrong'); boardFeedback.textContent=''; }, 900);
+    updateStats();
+  })
+});
+
+function setupTabs(){
+  $('#modeTabs').addEventListener('click', (e)=>{
+    const tab = e.target.closest('.tab');
+    if(!tab) return;
+    $$('.tab').forEach(t=>{ t.classList.remove('active'); t.setAttribute('aria-pressed','false') });
+    tab.classList.add('active'); tab.setAttribute('aria-pressed','true');
+    state.mode = tab.dataset.mode;
+    togglePanes();
+    if(state.mode==='dragN2S') newRoundDragN2S();
+    if(state.mode==='dragS2N') newRoundDragS2N();
+  });
+}
+
+function togglePanes(){
+  const panes = ['quizPane','boardPane','dragN2S','dragS2N'];
+  panes.forEach(id=> document.getElementById(id).style.display = 'none');
+  const map = { quiz:'quizPane', board:'boardPane', dragN2S:'dragN2S', dragS2N:'dragS2N' };
+  document.getElementById(map[state.mode]).style.display = 'block';
+}
+
+function startGame(){
+  state.started = true;
+  state.pool = shuffle([...ELEMENTS]);
+  state.score = 0; state.right = 0; state.wrong = 0; state.streak = 0; state.elapsed = 0;
+  if(state.timerId) clearInterval(state.timerId);
+  state.timerId = setInterval(()=>{ state.elapsed++; renderTime() }, 1000);
+  nextQuestion();
+  updateStats();
+  feedback.textContent = '';
+  if(state.mode==='dragN2S') newRoundDragN2S();
+  if(state.mode==='dragS2N') newRoundDragS2N();
+}
+
+function resetStats(){
+  state.score = 0; state.right = 0; state.wrong = 0; state.streak = 0; state.elapsed = 0; renderTime(); updateStats();
+  feedback.textContent = ''; boardFeedback.textContent = ''; n2sFeedback.textContent=''; s2nFeedback.textContent='';
+}
+
+function renderTime(){ stTime.textContent = `${pad(Math.floor(state.elapsed/60))}:${pad(state.elapsed%60)}` }
+
+function nextQuestion(){
+  if(state.pool.length===0){ state.pool = shuffle([...ELEMENTS]); }
+  state.current = state.pool.pop();
+  qSymbol.textContent = state.current.symbol;
+  qName.textContent = state.current.name;
+  setProgress();
+}
+
+function evaluate(guess){
+  const ok = (guess === state.current.group);
+  if(ok){
+    state.score++; state.right++; state.streak++; feedback.textContent = '✅ ¡Correcto!'; feedback.className = 'feedback ok'; sfxCorrect();
+  }else{
+    state.wrong++; state.streak = 0; feedback.textContent = `❌ Incorrecto — Era grupo ${state.current.group}`; feedback.className = 'feedback bad'; sfxWrong();
+  }
+  updateStats();
+  setTimeout(()=>{ feedback.textContent=''; nextQuestion(); }, 600);
+}
+
+function setProgress(){
+  const done = state.right + state.wrong;
+  const p = Math.min(100, Math.round((done % ELEMENTS.length) / ELEMENTS.length * 100));
+  progressBar.style.width = p + '%';
+}
+
+function accuracy(){ const t = state.right + state.wrong; return t ? Math.round(state.right/t*100) : 0 }
+
+function updateStats(){
+  stScore.textContent = state.score;
+  stStreak.textContent = state.streak;
+  stAcc.textContent = accuracy() + '%';
+}
+
+function showHint(){
+  if(state.mode==='dragN2S' && state.drag.target){ n2sFeedback.textContent = `💡 Primera letra: ${state.drag.target.name[0]}`; return; }
+  if(state.mode==='dragS2N' && state.drag.target){ s2nFeedback.textContent = `💡 Empieza por: ${state.drag.target.symbol}`; return; }
+  if(!state.current){ feedback.textContent = 'Pulsa Iniciar para comenzar.'; feedback.className='feedback'; return; }
+  const g = state.current.group;
+  const hint = g===1? 'Alcalinos (columna 1)' : g===2? 'Alcalinotérreos (columna 2)' : g===13? 'Boroideos (columna 13)' : 'Carbonoides (columna 14)';
+  feedback.textContent = `💡 Pista: ${hint}`;
+  feedback.className='feedback';
+}
+
+// --- Tablero ---
+function renderBoard(){
+  const grid = $('#board'); grid.innerHTML = '';
+  const list = [...ELEMENTS];
+  list.forEach(el=>{
+    const d = document.createElement('div'); d.className='cell'; d.tabIndex=0; d.setAttribute('role','button'); d.setAttribute('aria-label',`Elemento ${el.name}. Pulsa y elige grupo.`);
+    d.innerHTML = `<div class=\"sym\">${el.symbol}</div><div class=\"label\">${el.name}</div>`;
+    d._data = el;
+    d.addEventListener('click', ()=>{ ensureAudio(); selectCell(d) });
+    d.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); ensureAudio(); selectCell(d) } });
+    grid.appendChild(d);
+  });
+}
+
+function selectCell(node){
+  $$('#board .cell').forEach(c=> c.style.outline='none');
+  node.style.outline = `2px solid ${getComputedStyle(document.documentElement).getPropertyValue('--neon-blue')}`;
+  state.selectedCell = node;
+  boardFeedback.textContent = `Seleccionado: ${node._data.symbol} (${node._data.name}) → Elige un grupo abajo.`;
+}
+
+// --- Drag & Drop: Nombre -> Símbolo ---
+function newRoundDragN2S(){
+  const target = shuffle([...ELEMENTS])[0];
+  state.drag.target = target;
+  targetSymbol.textContent = target.symbol;
+  dropSym.className = 'dropzone';
+  n2sFeedback.textContent = '';
+  const options = pick(6, ELEMENTS);
+  if(!options.includes(target)) options[Math.floor(Math.random()*options.length)] = target;
+  state.drag.options = shuffle(options);
+  bankNames.innerHTML = '';
+  state.drag.options.forEach(el=>{
+    const chip = document.createElement('div');
+    chip.className = 'chip name';
+    chip.draggable = true; chip.textContent = el.name; chip.dataset.symbol = el.symbol;
+    chip.addEventListener('dragstart', (e)=>{ e.dataTransfer.setData('text/plain', el.symbol); });
+    bankNames.appendChild(chip);
+  });
+}
+
+// --- Drag & Drop: Símbolo -> Nombre ---
+function newRoundDragS2N(){
+  const target = shuffle([...ELEMENTS])[0];
+  state.drag.target = target;
+  targetName.textContent = target.name;
+  dropName.className = 'dropzone';
+  s2nFeedback.textContent = '';
+  const options = pick(6, ELEMENTS);
+  if(!options.includes(target)) options[Math.floor(Math.random()*options.length)] = target;
+  state.drag.options = shuffle(options);
+  bankSymbols.innerHTML = '';
+  state.drag.options.forEach(el=>{
+    const chip = document.createElement('div');
+    chip.className = 'chip symbol';
+    chip.draggable = true; chip.textContent = el.symbol; chip.dataset.name = el.name;
+    chip.addEventListener('dragstart', (e)=>{ e.dataTransfer.setData('text/plain', el.symbol); });
+    bankSymbols.appendChild(chip);
+  });
+}
+
+// Drop handlers
+['dragenter','dragover'].forEach(evt=>{
+  dropSym.addEventListener(evt, e=>{ e.preventDefault(); dropSym.classList.add('highlight') });
+  dropName.addEventListener(evt, e=>{ e.preventDefault(); dropName.classList.add('highlight') });
+});
+['dragleave','drop'].forEach(evt=>{
+  dropSym.addEventListener(evt, ()=> dropSym.classList.remove('highlight'));
+  dropName.addEventListener(evt, ()=> dropName.classList.remove('highlight'));
+});
+
+dropSym.addEventListener('drop', (e)=>{
+  e.preventDefault(); ensureAudio();
+  const sym = e.dataTransfer.getData('text/plain');
+  const ok = sym === state.drag.target.symbol;
+  scoreDrag(ok);
+  dropSym.classList.toggle('correct', ok);
+  dropSym.classList.toggle('wrong', !ok);
+  n2sFeedback.textContent = ok ? `✅ ${state.drag.target.name} → ${state.drag.target.symbol}` : `❌ Era ${state.drag.target.name}`;
+  setTimeout(newRoundDragN2S, 800);
+});
+
+dropName.addEventListener('drop', (e)=>{
+  e.preventDefault(); ensureAudio();
+  const sym = e.dataTransfer.getData('text/plain');
+  const ok = sym === state.drag.target.symbol;
+  scoreDrag(ok);
+  dropName.classList.toggle('correct', ok);
+  dropName.classList.toggle('wrong', !ok);
+  s2nFeedback.textContent = ok ? `✅ ${state.drag.target.symbol} → ${state.drag.target.name}` : `❌ Era ${state.drag.target.symbol}`;
+  setTimeout(newRoundDragS2N, 800);
+});
+
+function scoreDrag(ok){
+  state.score += ok ? 1 : 0;
+  state.streak = ok ? state.streak + 1 : 0;
+  if(ok) state.right++; else state.wrong++;
+  (ok? sfxCorrect : sfxWrong)();
+  updateStats();
+}
+</script>
+</body>
+</html>
